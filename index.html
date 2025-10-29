@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>El Corcel</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#0f1724">
+  <style>
+    :root{--bg:#0f1724;--fg:#e6eef8;--muted:#9fb3c9}
+    html,body{height:100%;margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial}
+    body{display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,#071029,#07263a);color:var(--fg);padding:24px}
+    .card{width:100%;max-width:520px;text-align:center}
+    h1{margin:0 0 8px;font-size:20px}
+    .clave{font-size:72px;font-weight:800;letter-spacing:6px;margin:16px 0}
+    .muted{color:var(--muted);font-size:13px}
+    .row{display:flex;gap:10px;justify-content:center;margin-top:10px}
+    button{background:#1f6feb;border:0;padding:10px 14px;border-radius:12px;color:#fff;font-weight:600;cursor:pointer}
+    button:active{transform:scale(0.98)}
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>El Corcel</h1>
+    <div id="clave" class="clave">----</div>
+    <div id="prox" class="muted">Próximo cambio: —</div>
+    <div class="row">
+      <button id="copiar">Copiar</button>
+      <button id="actualizar">Actualizar</button>
+    </div>
+    <div class="muted" style="margin-top:12px">
+      Añade a pantalla de inicio para usarla como app (funciona offline).
+    </div>
+  </div>
+
+  <script>
+    // JS getDay(): 0=Dom .. 6=Sab  →  Lun=1..Dom=7
+    const mapWeekday = d => (d === 0 ? 7 : d);
+
+    function calcularClave(date = new Date()) {
+      const minute = date.getMinutes();   // 0..59
+      const second = date.getSeconds();   // 0..59
+      const D = date.getDate();           // 1..31
+      const N = mapWeekday(date.getDay());
+
+      // SIN módulo: cambia cada 5 minutos (0..11 en la hora)
+      const M = Math.floor(minute / 5);
+      const P = (D % 2 === 0) ? 2 : 1;
+
+      const MD = M * D;                   // puede ser 0..(11*31)=341
+      const PN = P * N;                   // 2..14
+
+      // Formatos pedidos
+      const MD3 = String(MD).padStart(3, '0'); // siempre 3 dígitos
+      const PN2 = String(PN).padStart(2, '0'); // siempre 2 dígitos
+
+      const clave = MD3 + PN2;
+
+      // segundos hasta el próximo múltiplo de 5 minutos
+      const secsToNext5 =
+        ((5 - (minute % 5)) % 5) * 60 + (60 - second) % 60;
+
+      return { clave, secsToNext5 };
+    }
+
+    const $clave = document.getElementById('clave');
+    const $prox  = document.getElementById('prox');
+    const $copiar = document.getElementById('copiar');
+    const $act = document.getElementById('actualizar');
+
+    function actualizarUI() {
+      const { clave, secsToNext5 } = calcularClave(new Date());
+      $clave.textContent = clave;
+      const mm = String(Math.floor(secsToNext5 / 60)).padStart(2,'0');
+      const ss = String(secsToNext5 % 60).padStart(2,'0');
+      $prox.textContent = `Próximo cambio: ${mm}:${ss}`;
+    }
+
+    actualizarUI();
+    setInterval(actualizarUI, 1000);
+    $act.addEventListener('click', actualizarUI);
+
+    $copiar.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText($clave.textContent);
+        $copiar.textContent = 'Copiado ✅';
+        setTimeout(()=> $copiar.textContent='Copiar',1200);
+      } catch { $copiar.textContent = 'No se pudo copiar'; }
+    });
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('service-worker.js');
+      });
+    }
+  </script>
+</body>
+</html>
